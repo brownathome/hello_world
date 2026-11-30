@@ -1,0 +1,52 @@
+name: Bluehost connection test (read-only)
+
+# Run by hand from the Actions tab. Changes nothing on the server.
+on:
+  workflow_dispatch:
+
+jobs:
+  ssh-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BLUEHOST_HOST: ${{ secrets.BLUEHOST_HOST }}
+      BLUEHOST_USER: ${{ secrets.BLUEHOST_USER }}
+      BLUEHOST_PORT: ${{ secrets.BLUEHOST_PORT }}
+    steps:
+      - name: Check secrets are set
+        env:
+          BLUEHOST_SSH_KEY: ${{ secrets.BLUEHOST_SSH_KEY }}
+        run: |
+          missing=0
+          for s in BLUEHOST_HOST BLUEHOST_USER BLUEHOST_SSH_KEY; do
+            if [ -z "${!s}" ]; then echo "::error::Secret $s is not set"; missing=1; fi
+          done
+          exit $missing
+
+      - name: Install SSH key
+        env:
+          BLUEHOST_SSH_KEY: ${{ secrets.BLUEHOST_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$BLUEHOST_SSH_KEY" > ~/.ssh/bluehost
+          chmod 600 ~/.ssh/bluehost
+
+      - name: Read-only checks on the server
+        run: |
+          ssh -i ~/.ssh/bluehost -p "${BLUEHOST_PORT:-22}" \
+              -o BatchMode=yes -o ConnectTimeout=15 \
+              -o StrictHostKeyChecking=accept-new \
+              "$BLUEHOST_USER@$BLUEHOST_HOST" '
+            echo "== whoami";   whoami
+            echo "== hostname"; hostname
+            echo "== uname -a"; uname -a
+            echo "== home";     echo "$HOME"; ls -la "$HOME"
+            echo "== web roots"
+            for d in "$HOME/public_html" /var/www/html; do
+              [ -d "$d" ] && { echo "found: $d"; ls -la "$d" | head -20; }
+            done
+            true'
+
+      - name: Remove SSH key
+        if: always()
+        run: rm -f ~/.ssh/bluehost
