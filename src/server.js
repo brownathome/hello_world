@@ -14,7 +14,7 @@ const MIN_PASSWORD_LENGTH = 10;
 
 const app = express();
 app.disable('x-powered-by');
-app.set('trust proxy', 'loopback'); // nginx runs on the same machine
+app.set('trust proxy', 'loopback'); // only trusts X-Forwarded-For from a proxy on this machine, if one is added later
 
 app.use(express.urlencoded({ extended: false, limit: '10kb' }));
 app.use(session({

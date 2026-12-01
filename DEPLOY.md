@@ -1,12 +1,14 @@
 # Deploying to the Bluehost server
 
-These are the steps for a later deploy. **Nothing here has been run on the server yet.** They assume a fresh Ubuntu server reached as `root` over SSH, with the app served by nginx on port 80 and the Node app listening only on `127.0.0.1:3000`.
+These are the steps for a later deploy. **Nothing here has been run on the server yet.** They assume a fresh Ubuntu server reached as `root` over SSH, with the Node app serving the site directly on port 9090: **http://50.6.192.58:9090/**.
+
+This serves plain HTTP with no TLS, so logins and passwords travel unencrypted. That's fine for a skeleton; see "Adding HTTPS later" at the end before using real passwords.
 
 ## 1. Install packages
 
 ```sh
 apt update
-apt install -y nodejs npm postgresql nginx git
+apt install -y nodejs npm postgresql git
 node --version   # needs 20.12 or newer
 ```
 
@@ -41,8 +43,8 @@ mkdir -p /etc/hello-world
 cat > /etc/hello-world/env <<ENV
 DATABASE_URL=postgres://hello_world:$DBPASS@localhost:5432/hello_world
 SESSION_SECRET=$(openssl rand -hex 32)
-PORT=3000
-HOST=127.0.0.1
+PORT=9090
+HOST=0.0.0.0
 COOKIE_SECURE=false
 ENV
 chmod 600 /etc/hello-world/env
@@ -52,8 +54,8 @@ chmod 600 /etc/hello-world/env
 | --- | --- |
 | `DATABASE_URL` | Postgres connection string |
 | `SESSION_SECRET` | Long random string that signs session cookies. Changing it logs everyone out. |
-| `PORT`, `HOST` | Where the app listens. Keep `127.0.0.1` so only nginx can reach it. |
-| `COOKIE_SECURE` | Set to `true` once HTTPS is set up (step 8). |
+| `PORT`, `HOST` | Where the app listens. `0.0.0.0:9090` makes it reachable from the internet on port 9090. |
+| `COOKIE_SECURE` | Set to `true` only once HTTPS is set up. |
 | `DEFAULT_ADMIN_USERNAME` | Optional. Name of the default user (defaults to `admin`). |
 | `DEFAULT_ADMIN_PASSWORD` | Optional. Sets the default user's password (10+ characters) instead of the built-in one. Used only on the first start, when there are no users yet. |
 
@@ -81,36 +83,27 @@ cp deploy/hello-world.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now hello-world
 systemctl status hello-world
-curl http://127.0.0.1:3000/healthz   # prints "ok"
+curl http://127.0.0.1:9090/healthz   # prints "ok"
 journalctl -u hello-world | grep 'default user'   # confirms the default user was created
 ```
 
 Logs: `journalctl -u hello-world -f`
 
-## 7. Put nginx in front
+## 7. Open port 9090
+
+If the `ufw` firewall is on (`ufw status`), allow the port, and make sure SSH stays allowed:
 
 ```sh
-cp deploy/nginx-hello-world.conf /etc/nginx/sites-available/hello-world
-ln -s /etc/nginx/sites-available/hello-world /etc/nginx/sites-enabled/hello-world
-rm -f /etc/nginx/sites-enabled/default
-nginx -t && systemctl reload nginx
+ufw allow 9090/tcp
 ```
 
-If a firewall is on: `ufw allow 'Nginx Full'` (and make sure SSH stays allowed).
+If Bluehost has a firewall in its control panel for this server, allow inbound TCP 9090 there too.
 
-The site is now at `http://50.6.192.58/`.
+The site is now at **http://50.6.192.58:9090/**. Log in right away as `admin` / `changeme` and choose a new password (step 5).
 
-## 8. HTTPS (once a domain points at the server)
+## Adding HTTPS later
 
-```sh
-apt install -y certbot python3-certbot-nginx
-# set server_name in /etc/nginx/sites-available/hello-world to your domain first
-certbot --nginx -d example.com
-sed -i 's/^COOKIE_SECURE=.*/COOKIE_SECURE=true/' /etc/hello-world/env
-systemctl restart hello-world
-```
-
-Until HTTPS is on, passwords travel unencrypted. Use a throwaway password for testing on the bare IP.
+Once a domain points at the server, put nginx in front with a Let's Encrypt certificate: set `HOST=127.0.0.1` so the app is only reachable through nginx, proxy nginx on 443 to `127.0.0.1:9090`, run `certbot --nginx -d your-domain`, then set `COOKIE_SECURE=true` and restart the app.
 
 ## Updating later
 

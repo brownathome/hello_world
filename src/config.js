@@ -18,7 +18,7 @@ function required(name) {
 module.exports = {
   databaseUrl: () => required('DATABASE_URL'),
   sessionSecret: () => required('SESSION_SECRET'),
-  port: Number(process.env.PORT || 3000),
+  port: Number(process.env.PORT || 9090),
   host: process.env.HOST || '127.0.0.1',
   // Set COOKIE_SECURE=true once the site is served over HTTPS.
   cookieSecure: process.env.COOKIE_SECURE === 'true',
