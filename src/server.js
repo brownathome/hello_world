@@ -7,6 +7,7 @@ const config = require('./config');
 const { pool } = require('./db');
 const { verifyPassword, burnTime } = require('./passwords');
 const views = require('./views');
+const { migrate, ensureDefaultUser } = require('./setup');
 
 const MAX_TEXT_LENGTH = 500;
 
@@ -151,6 +152,13 @@ app.use((err, req, res, next) => {
   res.status(500).send('Something went wrong.');
 });
 
-app.listen(config.port, config.host, () => {
-  console.log(`Hello World app listening on http://${config.host}:${config.port}`);
+(async () => {
+  await migrate();
+  await ensureDefaultUser();
+  app.listen(config.port, config.host, () => {
+    console.log(`Hello World app listening on http://${config.host}:${config.port}`);
+  });
+})().catch((err) => {
+  console.error('Startup failed:', err.message);
+  process.exit(1);
 });

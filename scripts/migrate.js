@@ -1,11 +1,10 @@
 // Creates the tables (safe to re-run): npm run migrate
-const fs = require('node:fs');
-const path = require('node:path');
+// The app also does this itself on startup.
 const { pool } = require('../src/db');
+const { migrate } = require('../src/setup');
 
 (async () => {
-  const sql = fs.readFileSync(path.join(__dirname, '..', 'sql', 'schema.sql'), 'utf8');
-  await pool.query(sql);
+  await migrate();
   console.log('Database schema is up to date.');
   await pool.end();
 })().catch((err) => {

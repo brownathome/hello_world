@@ -44,8 +44,11 @@ SESSION_SECRET=$(openssl rand -hex 32)
 PORT=3000
 HOST=127.0.0.1
 COOKIE_SECURE=false
+DEFAULT_ADMIN_USERNAME=admin
+DEFAULT_ADMIN_PASSWORD=
 ENV
 chmod 600 /etc/hello-world/env
+nano /etc/hello-world/env   # type your own password after DEFAULT_ADMIN_PASSWORD=
 ```
 
 | Variable | Meaning |
@@ -54,17 +57,20 @@ chmod 600 /etc/hello-world/env
 | `SESSION_SECRET` | Long random string that signs session cookies. Changing it logs everyone out. |
 | `PORT`, `HOST` | Where the app listens. Keep `127.0.0.1` so only nginx can reach it. |
 | `COOKIE_SECURE` | Set to `true` once HTTPS is set up (step 8). |
+| `DEFAULT_ADMIN_USERNAME` | Name of the default user (defaults to `admin`). |
+| `DEFAULT_ADMIN_PASSWORD` | The default user's password, which you choose (10+ characters). Used only on the first start, when there are no users yet. |
 
-## 5. Create tables and the first user
+## 5. Tables and the default user
+
+Nothing to run here: on startup the app creates its tables and, if there are no users yet, creates the default user from `DEFAULT_ADMIN_USERNAME` and `DEFAULT_ADMIN_PASSWORD`. Once you've logged in the first time (step 6), delete the `DEFAULT_ADMIN_PASSWORD=` value from `/etc/hello-world/env`. Changing it later does nothing to an existing user.
+
+To add more users or reset a password later:
 
 ```sh
 cd /opt/hello-world
 set -a; . /etc/hello-world/env; set +a
-npm run migrate
-npm run create-user -- scott     # prompts for a password (10+ characters)
+npm run create-user -- someone   # prompts for a password
 ```
-
-Run `create-user` again with the same name to reset that user's password, or with a new name to add another user.
 
 ## 6. Run the app with systemd
 
@@ -74,6 +80,7 @@ systemctl daemon-reload
 systemctl enable --now hello-world
 systemctl status hello-world
 curl http://127.0.0.1:3000/healthz   # prints "ok"
+journalctl -u hello-world | grep 'default user'   # confirms the default user was created
 ```
 
 Logs: `journalctl -u hello-world -f`
@@ -109,6 +116,5 @@ Until HTTPS is on, passwords travel unencrypted. Use a throwaway password for te
 cd /opt/hello-world
 git pull
 npm ci --omit=dev
-set -a; . /etc/hello-world/env; set +a; npm run migrate
-systemctl restart hello-world
+systemctl restart hello-world   # applies any schema changes on startup
 ```

@@ -14,11 +14,11 @@ You need Node 20.12+ and a Postgres database.
 
 ```sh
 npm install
-cp .env.example .env          # then edit DATABASE_URL and SESSION_SECRET
-npm run migrate               # creates the tables, seeds "Hello World"
-npm run create-user -- scott  # prompts for a password
-npm start                     # http://127.0.0.1:3000
+cp .env.example .env   # edit DATABASE_URL, SESSION_SECRET and DEFAULT_ADMIN_PASSWORD
+npm start              # http://127.0.0.1:3000
 ```
+
+On startup the app creates its tables and, if there are no users yet, a default user from `DEFAULT_ADMIN_USERNAME` (default `admin`) and the `DEFAULT_ADMIN_PASSWORD` you chose. Log in with those. Add more users or reset a password with `npm run create-user -- <name>`.
 
 ## Layout
 
@@ -28,6 +28,7 @@ npm start                     # http://127.0.0.1:3000
 | `src/views.js` | HTML for the two pages |
 | `src/passwords.js` | Password hashing |
 | `sql/schema.sql` | Tables: `users`, `site_text` (one row), `session` |
+| `src/setup.js` | Creates tables and the default user on startup |
 | `scripts/` | `migrate` and `create-user` commands |
 | `deploy/` | systemd unit and nginx site for the server |
 | `DEPLOY.md` | Step-by-step server setup |
