@@ -44,11 +44,8 @@ SESSION_SECRET=$(openssl rand -hex 32)
 PORT=3000
 HOST=127.0.0.1
 COOKIE_SECURE=false
-DEFAULT_ADMIN_USERNAME=admin
-DEFAULT_ADMIN_PASSWORD=
 ENV
 chmod 600 /etc/hello-world/env
-nano /etc/hello-world/env   # type your own password after DEFAULT_ADMIN_PASSWORD=
 ```
 
 | Variable | Meaning |
@@ -57,14 +54,19 @@ nano /etc/hello-world/env   # type your own password after DEFAULT_ADMIN_PASSWOR
 | `SESSION_SECRET` | Long random string that signs session cookies. Changing it logs everyone out. |
 | `PORT`, `HOST` | Where the app listens. Keep `127.0.0.1` so only nginx can reach it. |
 | `COOKIE_SECURE` | Set to `true` once HTTPS is set up (step 8). |
-| `DEFAULT_ADMIN_USERNAME` | Name of the default user (defaults to `admin`). |
-| `DEFAULT_ADMIN_PASSWORD` | The default user's password, which you choose (10+ characters). Used only on the first start, when there are no users yet. |
+| `DEFAULT_ADMIN_USERNAME` | Optional. Name of the default user (defaults to `admin`). |
+| `DEFAULT_ADMIN_PASSWORD` | Optional. Sets the default user's password (10+ characters) instead of the built-in one. Used only on the first start, when there are no users yet. |
 
 ## 5. Tables and the default user
 
-Nothing to run here: on startup the app creates its tables and, if there are no users yet, creates the default user from `DEFAULT_ADMIN_USERNAME` and `DEFAULT_ADMIN_PASSWORD`. Once you've logged in the first time (step 6), delete the `DEFAULT_ADMIN_PASSWORD=` value from `/etc/hello-world/env`. Changing it later does nothing to an existing user.
+Nothing to run here. On startup the app creates its tables and, if there are no users yet, a default user:
 
-To add more users or reset a password later:
+- **Username:** `admin`
+- **Password:** `changeme`
+
+The first time you log in with these, the app makes you choose a new password (10+ characters) before you can edit anything. Do this right after the first start: until then, anyone who can reach the site could log in with the built-in password. If you'd rather never have that window, set `DEFAULT_ADMIN_PASSWORD` in step 4 instead.
+
+Any logged-in user can change their password later from the **Change password** link. To add more users or reset a password from the server:
 
 ```sh
 cd /opt/hello-world

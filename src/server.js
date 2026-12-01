@@ -5,11 +5,12 @@ const PgSession = require('connect-pg-simple')(session);
 
 const config = require('./config');
 const { pool } = require('./db');
-const { verifyPassword, burnTime } = require('./passwords');
+const { hashPassword, verifyPassword, burnTime } = require('./passwords');
 const views = require('./views');
-const { migrate, ensureDefaultUser } = require('./setup');
+const { migrate, ensureDefaultUser, BUILT_IN_PASSWORD } = require('./setup');
 
 const MAX_TEXT_LENGTH = 500;
+const MIN_PASSWORD_LENGTH = 10;
 
 const app = express();
 app.disable('x-powered-by');
@@ -59,6 +60,15 @@ function requireLogin(req, res, next) {
   next();
 }
 
+// A user still on the built-in password can only reach the change-password page and log out.
+app.use((req, res, next) => {
+  const allowed = ['/change-password', '/logout', '/healthz'];
+  if (req.session.user?.mustChangePassword && !allowed.includes(req.path)) {
+    return res.redirect('/change-password');
+  }
+  next();
+});
+
 // Simple in-memory brake on password guessing: 10 failures per IP per 15 minutes.
 const failures = new Map();
 const WINDOW_MS = 15 * 60 * 1000;
@@ -100,7 +110,7 @@ app.post('/login', checkCsrf, async (req, res) => {
   if (tooManyFailures(req.ip)) return fail(429, 'Too many failed attempts. Try again in 15 minutes.');
 
   const { rows } = await pool.query(
-    'SELECT id, username, password_hash FROM users WHERE username = $1', [username]);
+    'SELECT id, username, password_hash, must_change_password FROM users WHERE username = $1', [username]);
   const user = rows[0];
   const ok = user ? await verifyPassword(password, user.password_hash) : (await burnTime(password), false);
   if (!ok) {
@@ -111,9 +121,42 @@ app.post('/login', checkCsrf, async (req, res) => {
   // New session id on login, so an old cookie can't be reused.
   req.session.regenerate((err) => {
     if (err) return res.status(500).send('Could not start session.');
-    req.session.user = { id: user.id, username: user.username };
-    res.redirect('/');
+    req.session.user = { id: user.id, username: user.username, mustChangePassword: user.must_change_password };
+    res.redirect(user.must_change_password ? '/change-password' : '/');
   });
+});
+
+app.get('/change-password', requireLogin, (req, res) => {
+  res.send(views.changePasswordPage({
+    csrfToken: csrfToken(req),
+    forced: req.session.user.mustChangePassword,
+  }));
+});
+
+app.post('/change-password', requireLogin, checkCsrf, async (req, res) => {
+  const current = String(req.body.current ?? '');
+  const next = String(req.body.password ?? '');
+  const confirm = String(req.body.confirm ?? '');
+  const forced = req.session.user.mustChangePassword;
+  const fail = (error) =>
+    res.status(400).send(views.changePasswordPage({ csrfToken: csrfToken(req), forced, error }));
+
+  const { rows } = await pool.query('SELECT password_hash FROM users WHERE id = $1', [req.session.user.id]);
+  if (!rows[0] || !(await verifyPassword(current, rows[0].password_hash))) return fail('Current password is wrong.');
+  if (next.length < MIN_PASSWORD_LENGTH) return fail(`New password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+  if (next !== confirm) return fail('New passwords did not match.');
+  if (next === current || next === BUILT_IN_PASSWORD) return fail('Choose a different password.');
+
+  await pool.query(
+    'UPDATE users SET password_hash = $1, must_change_password = false WHERE id = $2',
+    [await hashPassword(next), req.session.user.id]);
+  // Log out this user's other sessions, then keep this one going.
+  await pool.query(
+    `DELETE FROM "session" WHERE sid <> $1 AND (sess->'user'->>'id')::int = $2`,
+    [req.sessionID, req.session.user.id]);
+  req.session.user.mustChangePassword = false;
+  req.session.flash = { type: 'ok', text: 'Password changed.' };
+  res.redirect('/');
 });
 
 app.post('/logout', checkCsrf, (req, res) => {

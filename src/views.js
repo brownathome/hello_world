@@ -38,6 +38,7 @@ ${body}
 function homePage({ text, updatedAt, user, csrfToken, message }) {
   const auth = user
     ? `<span class="muted">Signed in as <strong>${esc(user.username)}</strong></span>
+       <a href="/change-password">Change password</a>
        <form class="inline" method="post" action="/logout">
          <input type="hidden" name="_csrf" value="${esc(csrfToken)}">
          <button type="submit">Log out</button>
@@ -75,4 +76,22 @@ ${error ? `<div class="msg err">${esc(error)}</div>` : ''}
 </form>`);
 }
 
-module.exports = { homePage, loginPage };
+function changePasswordPage({ csrfToken, forced, error }) {
+  return layout('Change password', `
+<header><h1>Change password</h1>${forced ? '' : '<a href="/">Back</a>'}</header>
+${forced ? '<div class="msg err">You are using the built-in default password. Choose a new one to continue.</div>' : ''}
+${error ? `<div class="msg err">${esc(error)}</div>` : ''}
+<form method="post" action="/change-password">
+  <input type="hidden" name="_csrf" value="${esc(csrfToken)}">
+  <label for="current">Current password</label>
+  <input type="password" id="current" name="current" autocomplete="current-password" required autofocus>
+  <label for="password">New password (at least 10 characters)</label>
+  <input type="password" id="password" name="password" autocomplete="new-password" minlength="10" required>
+  <label for="confirm">Repeat new password</label>
+  <input type="password" id="confirm" name="confirm" autocomplete="new-password" minlength="10" required>
+  <button type="submit">Change password</button>
+</form>
+${forced ? `<form method="post" action="/logout"><input type="hidden" name="_csrf" value="${esc(csrfToken)}"><p><button type="submit">Log out</button></p></form>` : ''}`);
+}
+
+module.exports = { homePage, loginPage, changePasswordPage };

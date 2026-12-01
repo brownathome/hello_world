@@ -37,7 +37,7 @@ function askHidden(question) {
   const hash = await hashPassword(password);
   const { rows } = await pool.query(
     `INSERT INTO users (username, password_hash) VALUES ($1, $2)
-     ON CONFLICT (username) DO UPDATE SET password_hash = EXCLUDED.password_hash
+     ON CONFLICT (username) DO UPDATE SET password_hash = EXCLUDED.password_hash, must_change_password = false
      RETURNING (xmax = 0) AS created`,
     [username, hash]);
   console.log(rows[0].created ? `Created user "${username}".` : `Updated password for "${username}".`);

@@ -14,18 +14,18 @@ You need Node 20.12+ and a Postgres database.
 
 ```sh
 npm install
-cp .env.example .env   # edit DATABASE_URL, SESSION_SECRET and DEFAULT_ADMIN_PASSWORD
+cp .env.example .env   # edit DATABASE_URL and SESSION_SECRET
 npm start              # http://127.0.0.1:3000
 ```
 
-On startup the app creates its tables and, if there are no users yet, a default user from `DEFAULT_ADMIN_USERNAME` (default `admin`) and the `DEFAULT_ADMIN_PASSWORD` you chose. Log in with those. Add more users or reset a password with `npm run create-user -- <name>`.
+On startup the app creates its tables and, if there are no users yet, a default user **`admin`** with password **`changeme`**. The first login with it must choose a new password before anything can be edited. To start with your own password instead, set `DEFAULT_ADMIN_PASSWORD` (and optionally `DEFAULT_ADMIN_USERNAME`) before the first start. Add more users or reset a password with `npm run create-user -- <name>`.
 
 ## Layout
 
 | Path | What it is |
 | --- | --- |
-| `src/server.js` | Routes: `/`, `/login`, `/logout`, `/text`, `/healthz` |
-| `src/views.js` | HTML for the two pages |
+| `src/server.js` | Routes: `/`, `/login`, `/logout`, `/text`, `/change-password`, `/healthz` |
+| `src/views.js` | HTML for the pages |
 | `src/passwords.js` | Password hashing |
 | `sql/schema.sql` | Tables: `users`, `site_text` (one row), `session` |
 | `src/setup.js` | Creates tables and the default user on startup |
